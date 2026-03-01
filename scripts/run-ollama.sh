@@ -72,6 +72,8 @@ docker run --rm \
   --name ollama \
   --network ollama-net \
   "${GPU_ARGS[@]}" \
+  -e OLLAMA_MODELS=/root/.ollama \
+  -e OLLAMA_KEEP_ALIVE=0s \
   -p 11434:11434 \
-  -v ollama_data:/root/.ollama \
+  -v /mnt/e/.ollama:/root/.ollama \
   "$OLLAMA_IMAGE"
