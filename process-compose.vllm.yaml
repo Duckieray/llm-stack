@@ -1,0 +1,6 @@
+processes:
+  vllm:
+    command: bash ./scripts/run-vllm-backend.sh
+
+  openwebui:
+    command: bash ./scripts/run-openwebui-vllm.sh

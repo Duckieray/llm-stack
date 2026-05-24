@@ -1,0 +1,35 @@
+processes:
+  ollama:
+    command: bash ./scripts/run-ollama-backend.sh
+    readiness_probe:
+      exec:
+        command: bash ./scripts/check-ollama-ready.sh
+      interval: 2s
+      retries: 60
+
+  ensure-models:
+    depends_on:
+      ollama:
+        condition: process_healthy
+    command: bash ./scripts/ensure-models.sh
+    restart: "no"
+
+  openwebui:
+    depends_on:
+      ensure-models:
+        condition: process_completed
+      ollama:
+        condition: process_healthy
+    command: bash ./scripts/run-openwebui-ollama.sh
+    readiness_probe:
+      exec:
+        command: bash ./scripts/check-openwebui-ready.sh
+      interval: 2s
+      retries: 60
+
+  ensure-openwebui-config:
+    depends_on:
+      openwebui:
+        condition: process_healthy
+    command: bash ./scripts/ensure-openwebui-config.sh
+    restart: "no"
