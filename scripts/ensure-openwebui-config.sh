@@ -3,12 +3,42 @@ set -euo pipefail
 
 MAX_RETRIES="${OPENWEBUI_CONFIG_RETRIES:-60}"
 SLEEP_SECS="${OPENWEBUI_CONFIG_SLEEP_SECS:-2}"
-TARGET_OLLAMA_URL="${OPENWEBUI_OLLAMA_URL:-http://ollama:11434}"
+OPENWEBUI_BACKEND="${OPENWEBUI_BACKEND:-ollama}"
+OPENWEBUI_CONTAINER_NAME="${OPENWEBUI_CONTAINER_NAME:-open-webui-ollama}"
+PLATFORM="$(bash ./scripts/detect-platform.sh)"
+REQUESTED_RUNTIME="${OLLAMA_RUNTIME:-auto}"
+OLLAMA_PORT="${OLLAMA_PORT:-11434}"
+
+choose_runtime() {
+  if [[ "$REQUESTED_RUNTIME" != "auto" ]]; then
+    echo "$REQUESTED_RUNTIME"
+    return
+  fi
+
+  case "$PLATFORM" in
+    macos-arm64)
+      echo "host"
+      ;;
+    *)
+      echo "docker"
+      ;;
+  esac
+}
+
+TARGET_OLLAMA_URL="${OPENWEBUI_OLLAMA_URL:-}"
+
+if [[ -z "$TARGET_OLLAMA_URL" ]]; then
+  if [[ "$(choose_runtime)" == "docker" ]]; then
+    TARGET_OLLAMA_URL="http://ollama:11434"
+  else
+    TARGET_OLLAMA_URL="http://host.docker.internal:${OLLAMA_PORT}"
+  fi
+fi
 
 wait_for_openwebui_container() {
   local i
   for i in $(seq 1 "$MAX_RETRIES"); do
-    if docker ps --format '{{.Names}}' | grep -qx 'open-webui'; then
+    if docker ps --format '{{.Names}}' | grep -qx "$OPENWEBUI_CONTAINER_NAME"; then
       return 0
     fi
     sleep "$SLEEP_SECS"
@@ -17,7 +47,7 @@ wait_for_openwebui_container() {
 }
 
 configure_openwebui() {
-  docker exec -i open-webui python3 - <<PY
+  docker exec -i "$OPENWEBUI_CONTAINER_NAME" python3 - <<PY
 import json
 import sqlite3
 import sys
@@ -62,6 +92,12 @@ PY
 }
 
 echo "Ensuring Open WebUI is configured to use Ollama..."
+
+if [[ "$OPENWEBUI_BACKEND" != "ollama" ]]; then
+  echo "Open WebUI database configuration is only required for Ollama."
+  exit 0
+fi
+
 wait_for_openwebui_container
 
 for i in $(seq 1 "$MAX_RETRIES"); do

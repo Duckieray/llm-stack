@@ -1,10 +1,9 @@
 processes:
   ollama:
-    command: bash ./scripts/run-ollama.sh
-    restart: always
+    command: bash ./scripts/run-ollama-backend.sh
     readiness_probe:
       exec:
-        command: sh -c "curl -s http://localhost:11434/api/tags"
+        command: bash ./scripts/check-ollama-ready.sh
       interval: 2s
       retries: 60
 
@@ -21,22 +20,10 @@ processes:
         condition: process_completed
       ollama:
         condition: process_healthy
-    command: >
-      sh -c "
-          docker rm -f open-webui >/dev/null 2>&1 || true && 
-          docker run --rm \
-            --name open-webui \
-            --network ollama-net \
-            --no-healthcheck \
-            -p 3000:8080 \
-            -e OLLAMA_BASE_URL=http://ollama:11434 \
-            -v openwebui_data:/app/backend/data \
-            'ghcr.io/open-webui/open-webui:main'
-      "
-    restart: always
+    command: bash ./scripts/run-openwebui-ollama.sh
     readiness_probe:
       exec:
-        command: sh -c "curl -s http://localhost:3000/health"
+        command: bash ./scripts/check-openwebui-ready.sh
       interval: 2s
       retries: 60
 
